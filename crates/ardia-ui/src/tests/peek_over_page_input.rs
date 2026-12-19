@@ -283,9 +283,9 @@ fn reveal_from_tiled_page(cx: &mut TestAppContext, side: &str, frame: u32) {
     crate::window::caption_buttons::draw_as(None);
 }
 
-fn reveal_from_windows_page(cx: &mut TestAppContext, side: &str, frame: u32) {
+fn reveal_from_windows_page(cx: &mut TestAppContext, side: &str, frame: u32, address_bar: &str) {
     crate::window::caption_buttons::draw_as(Some(ardia_state::shortcuts::Platform::Windows));
-    let browser = compact_over_a_page(cx, side, frame, "toolbar");
+    let browser = compact_over_a_page(cx, side, frame, address_bar);
     browser.host.enable_page_slots();
     browser.redraw(cx);
     let (width, height) = window_size(&browser, cx);
@@ -323,12 +323,16 @@ fn reveal_from_windows_page(cx: &mut TestAppContext, side: &str, frame: u32) {
         "{side} page keeps its middle"
     );
     assert!(
-        child_window_at(cx, from_edge(3.5)).is_some(),
+        child_window_at(cx, from_edge((frame as f32).max(3.0) + 0.5)).is_some(),
         "{side} page keeps the pointer past the reveal strip"
     );
     let edge = from_edge(2.5);
     assert!(child_window_at(cx, edge).is_none());
-    let toolbar = point(page.center().x, px(20.0));
+    let toolbar = if address_bar == "sidebar" {
+        point(page.center().x, px(1.0))
+    } else {
+        point(page.center().x, px(20.0))
+    };
     assert!(
         child_window_at(cx, toolbar).is_none(),
         "{side} toolbar belongs to the window"
@@ -343,12 +347,17 @@ fn reveal_from_windows_page(cx: &mut TestAppContext, side: &str, frame: u32) {
 
 #[gpui::test]
 fn windows_left_edge_reveals_over_a_frameless_page(cx: &mut TestAppContext) {
-    reveal_from_windows_page(cx, "left", 0);
+    reveal_from_windows_page(cx, "left", 0, "toolbar");
 }
 
 #[gpui::test]
 fn windows_right_edge_reveals_over_a_one_point_frame(cx: &mut TestAppContext) {
-    reveal_from_windows_page(cx, "right", 1);
+    reveal_from_windows_page(cx, "right", 1, "toolbar");
+}
+
+#[gpui::test]
+fn windows_left_edge_reveals_before_command_bar_on_an_eight_point_frame(cx: &mut TestAppContext) {
+    reveal_from_windows_page(cx, "left", 8, "sidebar");
 }
 
 #[gpui::test]

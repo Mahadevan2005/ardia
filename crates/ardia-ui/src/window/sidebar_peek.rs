@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ardia_state::model::EffectiveLayout;
+use ardia_state::platform::{EdgeStripOverPages, Platform, PlatformProfile};
 use ardia_state::windows::Popover;
 use ardia_state::{Action, BrowserState};
 use futures::StreamExt as _;
@@ -66,6 +67,18 @@ impl SidebarEdge {
 
 fn watches_edge(layout: &ChromeLayout) -> bool {
     layout.sidebar.is_none() && layout.strip.is_none() && layout.float_morph <= 0.0
+}
+
+fn edge_strip_mode(platform: Platform, inset: f32, band: f32, enabled: bool) -> EdgeStripOverPages {
+    if !enabled {
+        EdgeStripOverPages::LeftToPage
+    } else if platform == Platform::Windows || inset < band {
+        PlatformProfile::for_os(platform)
+            .input
+            .edge_strip_over_pages
+    } else {
+        EdgeStripOverPages::LeftToPage
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -493,15 +506,12 @@ impl BrowserWindowView {
         {
             self.schedule_sidebar_close(Some(at), window, cx);
         }
-        let over_page = if layout.frame.inset < pointer.band && self.sidebar_edge_enabled() {
-            ardia_state::platform::PlatformProfile::for_os(
-                crate::window::caption_buttons::platform(),
-            )
-            .input
-            .edge_strip_over_pages
-        } else {
-            ardia_state::platform::EdgeStripOverPages::LeftToPage
-        };
+        let over_page = edge_strip_mode(
+            crate::window::caption_buttons::platform(),
+            layout.frame.inset,
+            pointer.band,
+            self.sidebar_edge_enabled(),
+        );
         Some(edge_watch(
             &self.emit,
             pointer,
@@ -594,5 +604,30 @@ fn note_sidebar_peek(bounce: bool, auto_hide_tabs: bool, theme_colours: bool) {
     }
     if !auto_hide_tabs {
         ardia_telemetry::counts::count("tab_peeks_with_auto_hide_off");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_framed_sidebar_cuts_an_edge_hole_before_the_first_hover() {
+        assert_eq!(
+            edge_strip_mode(Platform::Windows, 8.0, 3.0, true),
+            EdgeStripOverPages::PageHole
+        );
+        assert_eq!(
+            edge_strip_mode(Platform::Windows, 0.0, 3.0, true),
+            EdgeStripOverPages::PageHole
+        );
+        assert_eq!(
+            edge_strip_mode(Platform::Mac, 8.0, 3.0, true),
+            EdgeStripOverPages::LeftToPage
+        );
+        assert_eq!(
+            edge_strip_mode(Platform::Windows, 0.0, 3.0, false),
+            EdgeStripOverPages::LeftToPage
+        );
     }
 }
