@@ -396,10 +396,11 @@ impl PageDelegate {
             }
         }
         if main {
+            if let Some(policy) = restricted_port_policy(self, _web, &text) {
+                return policy;
+            }
             let exempt = crate::content_rules::configure(preferences, &text);
-            if !restricted_port_decision(self, _web, &text)
-                || !strict_decision(self, _web, action, &text, exempt)
-            {
+            if !strict_decision(self, _web, action, &text, exempt) {
                 return WKNavigationActionPolicy::Cancel;
             }
         }

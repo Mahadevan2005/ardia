@@ -1,8 +1,15 @@
-fn restricted_port_decision(delegate: &PageDelegate, web: &WKWebView, url: &str) -> bool {
+fn restricted_port_policy(
+    delegate: &PageDelegate,
+    web: &WKWebView,
+    url: &str,
+) -> Option<WKNavigationActionPolicy> {
     let error_page_loading =
         with_safety(delegate, |s| s.restricted_port_page.take()).as_deref() == Some(url);
-    if error_page_loading || !crate::restricted_port::is_restricted_port(url) {
-        return true;
+    if error_page_loading {
+        return Some(WKNavigationActionPolicy::Allow);
+    }
+    if !crate::restricted_port::is_restricted_port(url) {
+        return None;
     }
     with_safety(delegate, |s| s.restricted_port_page = Some(url.to_owned()));
     show_error_page(
@@ -13,5 +20,5 @@ fn restricted_port_decision(delegate: &PageDelegate, web: &WKWebView, url: &str)
         url,
     );
     delegate.queue_navigation();
-    false
+    Some(WKNavigationActionPolicy::Cancel)
 }
