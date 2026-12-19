@@ -397,7 +397,9 @@ impl PageDelegate {
         }
         if main {
             let exempt = crate::content_rules::configure(preferences, &text);
-            if !strict_decision(self, _web, action, &text, exempt) {
+            if !restricted_port_decision(self, _web, &text)
+                || !strict_decision(self, _web, action, &text, exempt)
+            {
                 return WKNavigationActionPolicy::Cancel;
             }
         }
@@ -564,3 +566,4 @@ pub fn held_count() -> usize {
 }
 
 include!("../../page_safety.rs");
+include!("../../page_restricted_port.rs");
